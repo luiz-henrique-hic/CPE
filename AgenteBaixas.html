@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Painel de baixas | CPE</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #ffffff; --text: #1d2430; --muted: #667085; --line: #e4e7ec;
+    --accent: #1f4f8c; --ok: #1a7f4b; --warn: #b54708; --warn-bg: #fff4e5; --bar: #2f6fbf;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #12161c; --card: #1b2129; --text: #e6e9ee; --muted: #98a2b3; --line: #2c3440;
+            --accent: #7fb0ff; --ok: #4cc38a; --warn: #f5a524; --warn-bg: #2d2416; --bar: #5b9cf0; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: Arial, Helvetica, sans-serif; background: var(--bg); color: var(--text); }
+  header { padding: 20px 28px 8px; }
+  header h1 { margin: 0; font-size: 22px; }
+  header p { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+  main { padding: 12px 28px 40px; max-width: 1280px; }
+  .filtros { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; margin: 8px 0 18px; }
+  .filtros label { display: flex; flex-direction: column; font-size: 12px; color: var(--muted); gap: 4px; }
+  select, input { font: inherit; font-size: 14px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px;
+                  background: var(--card); color: var(--text); }
+  button { font: inherit; font-size: 14px; padding: 7px 12px; border-radius: 6px; border: 1px solid var(--line);
+           background: var(--card); color: var(--text); cursor: pointer; }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+  .kpi { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+  .kpi .rot { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .03em; }
+  .kpi .val { font-size: 26px; font-weight: bold; margin-top: 6px; }
+  .kpi .sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .kpi.warn .val { color: var(--warn); }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px; margin-top: 16px; }
+  section h2 { font-size: 16px; margin: 0 0 12px; }
+  .grafico svg { width: 100%; height: auto; max-height: 260px; display: block; }
+  .grafico text { fill: var(--muted); font-size: 11px; }
+  .grafico rect.b { fill: var(--bar); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th { color: var(--muted); font-weight: normal; font-size: 12px; cursor: pointer; user-select: none; }
+  td.num, th.num { text-align: right; }
+  td.obs { white-space: normal; min-width: 260px; }
+  .tag { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: bold; }
+  .tag.BAIXADO { color: var(--ok); border: 1px solid var(--ok); }
+  .tag.PENDENTE { color: var(--warn); border: 1px solid var(--warn); background: var(--warn-bg); }
+  .tag.ERRO { color: #d92d20; border: 1px solid #d92d20; }
+  .vazio { color: var(--muted); font-size: 13px; }
+  .tabela-wrap { overflow-x: auto; }
+  .erro-carga { background: var(--warn-bg); color: var(--warn); padding: 12px 16px; border-radius: 8px; display: none; margin-top: 12px; }
+  footer { color: var(--muted); font-size: 12px; margin-top: 18px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Painel de baixas</h1>
+  <p id="origem">Agente de Baixas CPE: dados do log de baixas (Google Sheets, aba Painel)</p>
+</header>
+<main>
+  <div class="filtros">
+    <label>Conta <select id="fConta"></select></label>
+    <label>Baixa de <input type="date" id="fIni"></label>
+    <label>até <input type="date" id="fFim"></label>
+    <label>Status <select id="fStatus"><option value="">Todos</option></select></label>
+    <label>Buscar NUFIN ou texto <input type="search" id="fBusca" placeholder="ex.: 5344149"></label>
+    <button id="btnAtualizar" type="button">Atualizar dados</button>
+  </div>
+  <div class="erro-carga" id="erroCarga"></div>
+
+  <div class="kpis">
+    <div class="kpi"><div class="rot">Conta</div><div class="val" id="kConta">-</div><div class="sub" id="kContaSub"></div></div>
+    <div class="kpi"><div class="rot">Período das baixas</div><div class="val" id="kPeriodo">-</div><div class="sub" id="kPeriodoSub"></div></div>
+    <div class="kpi"><div class="rot">Títulos baixados</div><div class="val" id="kQtd">-</div><div class="sub" id="kQtdSub"></div></div>
+    <div class="kpi"><div class="rot">Valor baixado</div><div class="val" id="kValor">-</div><div class="sub" id="kValorSub"></div></div>
+    <div class="kpi warn"><div class="rot">Pendentes</div><div class="val" id="kPend">-</div><div class="sub" id="kPendSub"></div></div>
+  </div>
+
+  <section class="grafico">
+    <h2>Valor baixado por data de baixa</h2>
+    <div id="grafico"></div>
+  </section>
+
+  <section>
+    <h2>Casos de atenção</h2>
+    <div class="tabela-wrap" id="atencao"></div>
+  </section>
+
+  <section>
+    <h2>Todas as baixas</h2>
+    <div class="tabela-wrap" id="tabela"></div>
+  </section>
+
+  <footer id="rodape"></footer>
+</main>
+
+<script>
+/* ===== Configuração =====
+   CSV_URL: link de "Publicar na Web" da aba Painel, formato CSV
+   (Arquivo > Compartilhar > Publicar na Web > aba Painel > Valores separados por vírgula).
+   Também dá para passar na URL da página: index.html?csv=<link>              */
+const CSV_URL = "COLE_AQUI_O_LINK_CSV_PUBLICADO_DA_ABA_PAINEL";
+const NOMES_CONTA = { "339": "Itaú BH, CC 98985-2" };
+const NOMES_EMPRESA = { "1": "CPE BH (matriz)", "7": "CPE BA", "20": "CPE Mining", "25": "CPE SC", "26": "CPE RJ",
+                        "27": "CPE PR", "28": "CPE GO", "31": "CPE E-commerce", "600": "Recuperação PDD", "800": "Fundo BTF" };
+
+let LINHAS = [];
+let ordem = { col: "Execucao", dir: -1 };
+
+function parseCSV(txt) {
+  const out = []; let row = [], cur = "", q = false;
+  for (let i = 0; i < txt.length; i++) {
+    const c = txt[i];
+    if (q) {
+      if (c === '"') { if (txt[i + 1] === '"') { cur += '"'; i++; } else q = false; }
+      else cur += c;
+    } else if (c === '"') q = true;
+    else if (c === ",") { row.push(cur); cur = ""; }
+    else if (c === "\n" || c === "\r") {
+      if (c === "\r" && txt[i + 1] === "\n") i++;
+      row.push(cur); out.push(row); row = []; cur = "";
+    } else cur += c;
+  }
+  if (cur !== "" || row.length) { row.push(cur); out.push(row); }
+  return out.filter(r => r.some(v => v.trim() !== ""));
+}
+
+function numBR(v) {
+  const s = String(v || "").trim();
+  if (!s) return 0;
+  const n = s.includes(",") ? s.replace(/\./g, "").replace(",", ".") : s;
+  return Number(n) || 0;
+}
+const moeda = v => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+const dataBR = iso => iso ? iso.slice(8, 10) + "/" + iso.slice(5, 7) + "/" + iso.slice(0, 4) : "";
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+function paraObjetos(matriz) {
+  const cab = matriz[0].map(h => h.trim());
+  return matriz.slice(1).map(r => {
+    const o = {}; cab.forEach((h, i) => o[h] = (r[i] || "").trim());
+    o.ValorNum = numBR(o.Valor);
+    o.Status = (o.Status || "").toUpperCase();
+    return o;
+  }).filter(o => o.NUFIN);
+}
+
+function urlCSV() {
+  const p = new URLSearchParams(location.search).get("csv");
+  return p || CSV_URL;
+}
+
+async function carregar() {
+  const erro = document.getElementById("erroCarga");
+  erro.style.display = "none";
+  const url = urlCSV();
+  if (!url || url.startsWith("COLE_AQUI")) {
+    erro.textContent = "Configure o link CSV publicado da aba Painel na constante CSV_URL do index.html.";
+    erro.style.display = "block"; return;
+  }
+  try {
+    const r = await fetch(url + (url.includes("?") ? "&" : "?") + "t=" + Date.now(), { cache: "no-store" });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    LINHAS = paraObjetos(parseCSV(await r.text()));
+    montarFiltros();
+    render();
+    document.getElementById("rodape").textContent =
+      "Dados carregados em " + new Date().toLocaleString("pt-BR") + " | " + LINHAS.length + " registros no log.";
+  } catch (e) {
+    erro.textContent = "Não foi possível ler o log (" + e.message + "). Confira se a aba Painel está publicada na Web como CSV.";
+    erro.style.display = "block";
+  }
+}
+
+function montarFiltros() {
+  const sc = document.getElementById("fConta"), ss = document.getElementById("fStatus");
+  const atualC = sc.value, atualS = ss.value;
+  const contas = [...new Set(LINHAS.map(l => l.Conta))].sort();
+  sc.innerHTML = (contas.length > 1 ? '<option value="">Todas</option>' : "") +
+    contas.map(c => `<option value="${esc(c)}">${esc(c)}${NOMES_CONTA[c] ? " - " + esc(NOMES_CONTA[c]) : ""}</option>`).join("");
+  if (contas.includes(atualC)) sc.value = atualC;
+  const sts = [...new Set(LINHAS.map(l => l.Status))].sort();
+  ss.innerHTML = '<option value="">Todos</option>' + sts.map(s => `<option>${esc(s)}</option>`).join("");
+  if (sts.includes(atualS)) ss.value = atualS;
+}
+
+function filtradas() {
+  const c = fConta.value, ini = fIni.value, fim = fFim.value, st = fStatus.value, b = fBusca.value.trim().toLowerCase();
+  return LINHAS.filter(l => {
+    if (c && l.Conta !== c) return false;
+    if (st && l.Status !== st) return false;
+    const d = l.DataBaixa || l.DataCredito;
+    if (ini && d < ini) return false;
+    if (fim && d > fim) return false;
+    if (b && !Object.values(l).join(" ").toLowerCase().includes(b)) return false;
+    return true;
+  });
+}
+
+function render() {
+  const ls = filtradas();
+  const bx = ls.filter(l => l.Status === "BAIXADO");
+  const pd = ls.filter(l => l.Status !== "BAIXADO");
+  const soma = a => a.reduce((s, l) => s + l.ValorNum, 0);
+  const contas = [...new Set(ls.map(l => l.Conta))];
+  kConta.textContent = contas.length === 1 ? contas[0] : (contas.length ? contas.length + " contas" : "-");
+  kContaSub.textContent = contas.length === 1 ? (NOMES_CONTA[contas[0]] || "") : contas.join(", ");
+  const datas = bx.map(l => l.DataBaixa).filter(Boolean).sort();
+  kPeriodo.textContent = datas.length ? dataBR(datas[0]).slice(0, 5) + " a " + dataBR(datas[datas.length - 1]).slice(0, 5) : "-";
+  kPeriodoSub.textContent = datas.length ? dataBR(datas[0]) + " a " + dataBR(datas[datas.length - 1]) : "";
+  kQtd.textContent = bx.length.toLocaleString("pt-BR");
+  const execs = [...new Set(bx.map(l => (l.Execucao || "").slice(0, 10)))].filter(Boolean).sort();
+  kQtdSub.textContent = execs.length ? "executadas em " + execs.map(dataBR).join(", ") : "";
+  kValor.textContent = moeda(soma(bx));
+  kValorSub.textContent = bx.length ? "média " + moeda(soma(bx) / bx.length) : "";
+  kPend.textContent = pd.length.toLocaleString("pt-BR");
+  kPendSub.textContent = pd.length ? moeda(soma(pd)) : "nenhum";
+  grafico(bx);
+  document.getElementById("atencao").innerHTML = pd.length
+    ? tabelaHTML(pd, ["NUFIN", "Conta", "Empresa", "DataCredito", "Valor", "Status", "Observacao"], false)
+    : '<p class="vazio">Nenhum caso de atenção no filtro atual.</p>';
+  const ord = [...ls].sort((a, b) => {
+    const k = ordem.col, va = k === "Valor" ? a.ValorNum : (a[k] || ""), vb = k === "Valor" ? b.ValorNum : (b[k] || "");
+    return (va > vb ? 1 : va < vb ? -1 : 0) * ordem.dir;
+  });
+  document.getElementById("tabela").innerHTML =
+    tabelaHTML(ord, ["Execucao", "Conta", "NUFIN", "Empresa", "DataCredito", "DataBaixa", "Valor", "Status", "NUBCO", "Observacao"], true);
+}
+
+const ROT = { Execucao: "Execução", DataCredito: "Data do crédito", DataBaixa: "Data da baixa", Observacao: "Observação", Valor: "Valor (R$)" };
+
+function celula(l, k) {
+  if (k === "Valor") return `<td class="num">${l.ValorNum.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}</td>`;
+  if (k === "Status") return `<td><span class="tag ${esc(l.Status)}">${esc(l.Status)}</span></td>`;
+  if (k === "DataCredito" || k === "DataBaixa") return `<td>${dataBR(l[k])}</td>`;
+  if (k === "Execucao") return `<td>${l[k] ? dataBR(l[k].slice(0, 10)) + " " + esc(l[k].slice(11, 16)) : ""}</td>`;
+  if (k === "Empresa") return `<td title="${esc(NOMES_EMPRESA[l[k]] || "")}">${esc(l[k])}${NOMES_EMPRESA[l[k]] ? " - " + esc(NOMES_EMPRESA[l[k]]) : ""}</td>`;
+  if (k === "Observacao") return `<td class="obs">${esc(l[k])}</td>`;
+  return `<td>${esc(l[k])}</td>`;
+}
+
+function tabelaHTML(ls, cols, ordenavel) {
+  const th = cols.map(k => `<th${k === "Valor" ? ' class="num"' : ""}${ordenavel ? ` data-col="${k}"` : ""}>${ROT[k] || k}${ordenavel && ordem.col === k ? (ordem.dir > 0 ? " ▲" : " ▼") : ""}</th>`).join("");
+  const tr = ls.map(l => "<tr>" + cols.map(k => celula(l, k)).join("") + "</tr>").join("");
+  return `<table><thead><tr>${th}</tr></thead><tbody>${tr}</tbody></table>`;
+}
+
+function grafico(bx) {
+  const por = {};
+  bx.forEach(l => { if (l.DataBaixa) por[l.DataBaixa] = (por[l.DataBaixa] || 0) + l.ValorNum; });
+  const dias = Object.keys(por).sort();
+  const el = document.getElementById("grafico");
+  if (!dias.length) { el.innerHTML = '<p class="vazio">Sem baixas no filtro atual.</p>'; return; }
+  const W = 1000, H = 230, m = { t: 18, r: 10, b: 28, l: 10 };
+  const max = Math.max(...dias.map(d => por[d]));
+  const bw = (W - m.l - m.r) / dias.length;
+  const barras = dias.map((d, i) => {
+    const h = (por[d] / max) * (H - m.t - m.b), x = m.l + i * bw + bw * 0.15, y = H - m.b - h, w = bw * 0.7;
+    return `<g><title>${dataBR(d)}: ${moeda(por[d])}</title>
+      <rect class="b" x="${x}" y="${y}" width="${w}" height="${h}" rx="3"></rect>
+      <text x="${x + w / 2}" y="${y - 4}" text-anchor="middle">${(por[d] / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}k</text>
+      <text x="${x + w / 2}" y="${H - 10}" text-anchor="middle">${dataBR(d).slice(0, 5)}</text></g>`;
+  }).join("");
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Valor baixado por dia">${barras}</svg>`;
+}
+
+document.addEventListener("click", e => {
+  const th = e.target.closest("th[data-col]");
+  if (!th) return;
+  const k = th.dataset.col;
+  ordem = { col: k, dir: ordem.col === k ? -ordem.dir : 1 };
+  render();
+});
+["fConta", "fIni", "fFim", "fStatus"].forEach(id => document.getElementById(id).addEventListener("change", render));
+document.getElementById("fBusca").addEventListener("input", render);
+document.getElementById("btnAtualizar").addEventListener("click", carregar);
+carregar();
+</script>
+</body>
+</html>
